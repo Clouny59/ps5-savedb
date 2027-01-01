@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PS5 SaveDB - Base de données de sauvegardes PS5</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        ps: {
+                            black: '#0a0c12',
+                            surface: '#111520',
+                            blue: '#00439C',
+                            electric: '#0070D1',
+                            glow: '#38bdf8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Styles de secours complets (garantissent une mise en page parfaite même hors CDN) -->
+    <style>
+        :root {
+            --ps-bg: #0a0c12;
+            --ps-surface: #111520;
+            --ps-blue: #00439C;
+            --ps-electric: #0070D1;
+            --ps-glow: #38bdf8;
+            --ps-border: rgba(255, 255, 255, 0.10);
+            --ps-text: #f1f5f9;
+            --ps-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--ps-bg);
+            color: var(--ps-text);
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Ambient PS5 background lighting */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background:
+                radial-gradient(ellipse 90% 55% at 50% -10%, rgba(0, 112, 209, 0.34), transparent 62%),
+                radial-gradient(circle at 80% 20%, rgba(56, 189, 248, 0.14), transparent 42%),
+                radial-gradient(circle at 12% 85%, rgba(0, 67, 156, 0.22), transparent 45%),
+                linear-gradient(180deg, #0b0e17 0%, #05070c 100%);
+            pointer-events: none;
+        }
+
+        /* Subtle PS5 dashboard starfield / light dust */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-image:
+                radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+                radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+            background-size: 90px 90px, 140px 140px;
+            background-position: 0 0, 45px 45px;
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(16, 20, 32, 0.58);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+        }
+
+        .glass-strong {
+            background: rgba(10, 13, 22, 0.90);
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        /* PS5 Dashboard Pill Button (signature white button) */
+        .ps-btn-primary {
+            background: #ffffff;
+            color: #05070c !important;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-radius: 9999px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 255, 255, 0.18);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+        .ps-btn-primary:hover {
+            transform: scale(1.03);
+            background: #f8fafc;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 24px rgba(255, 255, 255, 0.32);
+        }
+        .ps-btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        /* Card Hover Effect (PS5 focus ring) */
+        .ps-card-hover {
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+        }
+        .ps-card-hover:hover {
+            transform: translateY(-4px) scale(1.01);
+            border-color: rgba(255, 255, 255, 0.72);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.25), 0 0 28px rgba(0, 112, 209, 0.28);
+        }
+
+        /* PS5 Home Ribbon Tiles */
+        .ps5-ribbon-tile {
+            width: 72px;
+            height: 72px;
+            border-radius: 16px;
+            overflow: hidden;
+            flex-shrink: 0;
+            position: relative;
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+            background: #0b0e17;
+        }
+        @media (min-width: 640px) {
+            .ps5-ribbon-tile {
+                width: 82px;
+                height: 82px;
+                border-radius: 18px;
+            }
+        }
+        .ps5-ribbon-tile:hover,
+        .ps5-ribbon-tile.active {
+            transform: scale(1.1);
+            border-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28), 0 12px 28px rgba(0, 0, 0, 0.6);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* PS5 Box Cover Ratio 3:4 */
+        .ps5-box {
+            aspect-ratio: 3 / 4;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: #07090e;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+        }
+        .ps5-box-banner {
+            background: #ffffff;
+            color: #000000;
+            font-weight: 900;
+            letter-spacing: 0.22em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* Grid Fallback */
+        .saves-grid-layout {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+        @media (min-width: 768px) {
+            .saves-grid-layout {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1280px) {
+            .saves-grid-layout {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        /* Animations */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-fade-up {
+            animation: fadeUp 0.26s ease-out forwards;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0c12; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0070D1; }
+
+        /* Modal backdrop fallback */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            padding: 1rem;
+            overflow-y: auto;
+        }
+
+        /* Line clamping */
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-ps-black text-slate-100 antialiased selection:bg-ps-electric selection:text-white">
+
+    <!-- NAVBAR -->
+    <header class="sticky top-0 z-40 bg-gradient-to-b from-[#05070c]/95 via-[#05070c]/70 to-transparent backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+            <!-- Left: PS5 Dashboard Tabs -->
+            <div class="flex items-center gap-5 sm:gap-8 min-w-0">
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <div class="w-9 h-9 rounded-full bg-white text-ps-black flex items-center justify-center shadow-lg shadow-white/20 shrink-0">
+                        <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+                    </div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none hidden sm:block">
+                        PS5 <span class="font-medium text-slate-300">SaveDB</span>
+                    </h1>
+                </div>
+                <nav class="flex items-center gap-4 sm:gap-6 text-sm sm:text-base font-medium">
+                    <button type="button" onclick="resetFilters()" class="text-white font-bold border-b-2 border-white pb-1 transition cursor-pointer">
+                        Sauvegardes
+                    </button>
+                    <button type="button" onclick="document.getElementById('searchInput').focus()" class="text-slate-400 hover:text-white pb-1 transition cursor-pointer hidden xs:inline">
+                        Rechercher
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Right: Upload Pill + Status + Clock -->
+            <div class="flex items-center gap-3 sm:gap-4 shrink-0">
+                <div id="dbStatusBadge" class="hidden md:flex items-center gap-1.5 text-[11px] font-medium px-3 py-1 rounded-full bg-white/5 border border-white/10 text-slate-300">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="dbStatusText">Prêt</span>
+                </div>
+                <button onclick="openUploadModal()" class="ps-btn-primary text-xs sm:text-sm font-bold px-4 sm:px-5 py-2 flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Ajouter</span>
+                    <span class="sm:hidden">Upload</span>
+                </button>
+                <div id="ps5Clock" class="text-sm sm:text-base font-medium text-slate-200 tabular-nums tracking-wide hidden sm:block min-w-[46px] text-right">
+                    15:38
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10">
+
+        <!-- PS5 QUICK-LAUNCH GAME RIBBON -->
+        <section class="mb-7">
+            <div id="ps5Ribbon" class="flex items-center gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar py-2 px-1">
+                <!-- Populated dynamically with game covers -->
+            </div>
+        </section>
+
+        <!-- HERO / STATS -->
+        <section class="mb-7 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div class="max-w-2xl">
+                <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                    Bibliothèque de sauvegardes
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-300/80 mt-1.5">
+                    Progression 100%, NG+ et platines pour PS5 jailbreakée. Pensez à vérifier le code <span class="font-mono text-white">PPSA-XXXXX</span> et à résigner avec votre Account ID.
+                </p>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-3 gap-2.5 shrink-0">
+                <div class="glass rounded-2xl px-4 py-2.5 text-center min-w-[92px]">
+                    <div id="statTotalSaves" class="text-lg sm:text-xl font-extrabold text-white">0</div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Sauvegardes</div>
+                </div>
+                <div class="glass rounded-2xl px-4 py-2.5 text-center min-w-[92px]">
+                    <div id="statTotalDownloads" class="text-lg sm:text-xl font-extrabold text-ps-glow">0</div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Télécharg.</div>
+                </div>
+                <div class="glass rounded-2xl px-4 py-2.5 text-center min-w-[92px]">
+                    <div id="statTotalGames" class="text-lg sm:text-xl font-extrabold text-emerald-400">0</div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Jeux</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEARCH & FILTERS BAR -->
+        <section class="glass rounded-2xl p-4 mb-8 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+            <!-- Search Input -->
+            <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                    id="searchInput"
+                    type="text"
+                    placeholder="Rechercher un jeu, code (ex: PPSA-04609) ou mot-clé..."
+                    class="w-full bg-ps-black/80 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition"
+                >
+            </div>
+
+            <!-- Region Filter -->
+            <div class="flex flex-wrap sm:flex-nowrap gap-3">
+                <select id="regionFilter" class="flex-1 sm:w-36 bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-ps-electric transition cursor-pointer">
+                    <option value="ALL">Toutes régions</option>
+                    <option value="EUR">EUR (Europe)</option>
+                    <option value="USA">USA (Amérique)</option>
+                    <option value="JPN">JPN (Japon)</option>
+                    <option value="ASIA">ASIA (Asie)</option>
+                </select>
+
+                <!-- Version Filter -->
+                <select id="versionFilter" class="flex-1 sm:w-36 bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-ps-electric transition cursor-pointer">
+                    <option value="ALL">Toutes versions</option>
+                </select>
+
+                <!-- Sort -->
+                <select id="sortSelect" class="flex-1 sm:w-44 bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-ps-electric transition cursor-pointer">
+                    <option value="newest">Plus récentes</option>
+                    <option value="downloads">Plus téléchargées</option>
+                    <option value="name">Nom (A → Z)</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- SAVES GRID -->
+        <section>
+            <div id="savesGrid" class="saves-grid-layout">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden glass rounded-3xl p-10 text-center max-w-md mx-auto mt-8">
+                <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="search-x" class="w-7 h-7 text-slate-400"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Aucune sauvegarde trouvée</h3>
+                <p class="text-sm text-slate-400 mb-5">Essayez de modifier vos filtres ou ajoutez la première sauvegarde pour ce jeu !</p>
+                <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold border border-white/15 transition cursor-pointer">
+                    Réinitialiser les filtres
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 mt-12 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <p>© 2027 <span class="text-slate-300 font-semibold">PS5 SaveDB</span> — Projet communautaire indépendant non affilié à Sony Interactive Entertainment.</p>
+        <p class="flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-ps-electric"></i>
+            <span>Vérifiez toujours le code <span class="font-mono text-slate-300">PPSA</span> avant copie sur USB.</span>
+        </p>
+    </footer>
+
+    <!-- UPLOAD MODAL -->
+    <div id="uploadModal" class="modal-backdrop hidden items-center justify-center">
+        <div class="glass-strong rounded-3xl w-full max-w-2xl border border-white/15 shadow-2xl my-auto overflow-hidden animate-fade-up mx-auto">
+            <!-- Modal Header -->
+            <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between bg-gradient-to-r from-ps-blue/30 to-transparent">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-ps-electric/25 border border-ps-electric/40 flex items-center justify-center text-ps-glow">
+                        <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold text-white leading-tight">Partager une sauvegarde PS5</h3>
+                        <p class="text-xs text-slate-400">Contribuez à la base communautaire</p>
+                    </div>
+                </div>
+                <button onclick="closeUploadModal()" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Form -->
+            <form id="uploadForm" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nom du jeu <span class="text-ps-glow">*</span></label>
+                        <input type="text" id="formGameName" required placeholder="Ex: Elden Ring" class="w-full bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Code du jeu (PPSA) <span class="text-ps-glow">*</span></label>
+                        <input type="text" id="formGameCode" required placeholder="Ex: PPSA-04609" class="w-full font-mono uppercase bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Version du jeu <span class="text-ps-glow">*</span></label>
+                        <input type="text" id="formGameVersion" required placeholder="Ex: v1.012" class="w-full bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Région <span class="text-ps-glow">*</span></label>
+                        <select id="formRegion" class="w-full bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-ps-electric transition cursor-pointer">
+                            <option value="EUR">EUR (Europe)</option>
+                            <option value="USA">USA (Amérique)</option>
+                            <option value="JPN">JPN (Japon)</option>
+                            <option value="ASIA">ASIA (Asie)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Votre pseudo</label>
+                        <input type="text" id="formAuthor" placeholder="Ex: Kratos_FR" class="w-full bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition">
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Description de la sauvegarde <span class="text-ps-glow">*</span></label>
+                    <textarea id="formDescription" required rows="3" placeholder="Progression (100%, NG+, boss final), trophées débloqués, équipement, difficulté..." class="w-full bg-ps-black/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition resize-none"></textarea>
+                </div>
+
+                <!-- Cover / Jaquette Section -->
+                <div class="glass rounded-2xl p-4 border border-white/10 bg-ps-black/30">
+                    <label class="block text-xs font-semibold text-slate-300 mb-3 flex items-center gap-1.5">
+                        <i data-lucide="image" class="w-4 h-4 text-ps-glow"></i>
+                        <span>Jaquette du jeu (format boîte PS5 3:4)</span>
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-4 items-start">
+                        <!-- Live Preview -->
+                        <div class="w-24 sm:w-28 ps5-box shrink-0">
+                            <div class="ps5-box-banner h-4 text-[7px]">PS5</div>
+                            <div class="flex-1 relative flex items-center justify-center bg-gradient-to-br from-ps-blue/40 to-ps-black overflow-hidden">
+                                <img id="coverPreviewImg" src="" alt="Aperçu jaquette" class="hidden w-full h-full object-cover">
+                                <div id="coverPreviewPlaceholder" class="flex flex-col items-center justify-center text-slate-500 p-2 text-center">
+                                    <i data-lucide="gamepad-2" class="w-6 h-6 mb-1 opacity-60"></i>
+                                    <span class="text-[9px] leading-tight">Aperçu<br>3:4</span>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- URL or Local File -->
+                        <div class="flex-1 w-full space-y-3">
+                            <!-- Auto Web Search Button -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="autoSearchCoverBtn" onclick="searchCoverAutomatically()" class="ps-btn-primary text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer">
+                                    <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                                    <span>Rechercher la jaquette automatiquement</span>
+                                </button>
+                                <span id="coverSearchStatus" class="text-[11px] text-slate-400"></span>
+                            </div>
+
+                            <!-- 4-result Cover Picker -->
+                            <div id="coverSearchResults" class="hidden grid grid-cols-4 gap-2 pt-1"></div>
+
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-1">Via une URL d'image (JPG, PNG, WebP)</label>
+                                <input type="url" id="formCoverUrl" placeholder="https://exemple.com/jaquette.jpg" class="w-full bg-ps-black/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-ps-electric transition">
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="h-px flex-1 bg-white/10"></div>
+                                <span class="text-[10px] uppercase tracking-wider text-slate-500">ou</span>
+                                <div class="h-px flex-1 bg-white/10"></div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-medium text-white transition">
+                                    <i data-lucide="upload" class="w-3.5 h-3.5 text-ps-glow"></i>
+                                    <span>Importer une image</span>
+                                    <input type="file" id="formCoverFile" accept="image/jpeg,image/png,image/webp" class="hidden">
+                                </label>
+                                <button type="button" id="clearCoverBtn" onclick="clearCoverSelection()" class="hidden text-xs text-rose-400 hover:text-rose-300 px-2 py-1 transition cursor-pointer">
+                                    Retirer
+                                </button>
+                                <span id="coverFileNameLabel" class="text-[11px] text-emerald-400 truncate max-w-[180px]"></span>
+                            </div>
+                            <p class="text-[10px] text-slate-500">L'image locale est redimensionnée automatiquement pour un chargement instantané.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drag & Drop Save File Zone -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Fichier de sauvegarde (.zip, .rar, .7z, .bin)</label>
+                    <div id="dropzone" class="relative border-2 border-dashed border-white/15 hover:border-ps-electric/60 rounded-2xl p-6 text-center transition cursor-pointer bg-ps-black/40">
+                        <input type="file" id="formSaveFile" accept=".zip,.rar,.7z,.bin" class="absolute inset-0 opacity-0 cursor-pointer">
+                        <div id="dropzoneDefault">
+                            <div class="w-11 h-11 rounded-xl bg-ps-electric/15 text-ps-glow flex items-center justify-center mx-auto mb-2">
+                                <i data-lucide="file-archive" class="w-5 h-5"></i>
+                            </div>
+                            <p class="text-xs sm:text-sm font-medium text-slate-200">Glissez-déposez votre fichier ici ou <span class="text-ps-glow underline">parcourez</span></p>
+                            <p class="text-[11px] text-slate-500 mt-1">Formats acceptés : ZIP, RAR, 7Z, BIN</p>
+                        </div>
+                        <div id="dropzoneSelected" class="hidden items-center justify-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            </div>
+                            <div class="text-left min-w-0">
+                                <p id="selectedFileName" class="text-sm font-semibold text-white truncate">fichier.zip</p>
+                                <p id="selectedFileSize" class="text-xs text-emerald-400">0 Mo</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit -->
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+                    <button type="button" onclick="closeUploadModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                        Annuler
+                    </button>
+                    <button type="submit" id="submitSaveBtn" class="ps-btn-primary text-white text-xs sm:text-sm font-semibold px-6 py-2.5 rounded-xl flex items-center gap-2 cursor-pointer">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Publier la sauvegarde</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DETAILS MODAL -->
+    <div id="detailsModal" class="modal-backdrop hidden items-center justify-center">
+        <div class="glass-strong rounded-3xl w-full max-w-3xl border border-white/15 shadow-2xl my-auto overflow-hidden animate-fade-up mx-auto">
+            <!-- Header Banner -->
+            <div class="relative px-6 py-5 border-b border-white/10 bg-gradient-to-r from-ps-blue/40 via-ps-electric/20 to-transparent">
+                <button onclick="closeDetailsModal()" class="absolute right-4 top-4 p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <button id="detailCodeBtn" onclick="copyGameCode(this.dataset.code)" class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-ps-electric/25 text-ps-glow border border-ps-electric/40 hover:bg-ps-electric/40 transition cursor-pointer" title="Cliquer pour copier le code">
+                        <span id="detailCode">PPSA-00000</span>
+                        <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                    <span id="detailVersion" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 border border-white/10">v1.00</span>
+                    <span id="detailRegion" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">EUR</span>
+                </div>
+                <h3 id="detailTitle" class="text-2xl font-extrabold text-white pr-8">Titre du jeu</h3>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 max-h-[75vh] overflow-y-auto">
+                <div class="flex flex-col sm:flex-row gap-6">
+                    <!-- Cover Art Column -->
+                    <div class="w-40 sm:w-48 mx-auto sm:mx-0 shrink-0">
+                        <div class="ps5-box shadow-2xl">
+                            <div class="ps5-box-banner h-6 text-[10px]">PS5</div>
+                            <div id="detailCoverContainer" class="flex-1 relative bg-gradient-to-br from-ps-blue/40 to-ps-black flex items-center justify-center overflow-hidden">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Info Column -->
+                    <div class="flex-1 space-y-5 min-w-0">
+                        <div>
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-ps-glow"></i>
+                                Description détaillée
+                            </h4>
+                            <p id="detailDescription" class="text-sm text-slate-200 leading-relaxed whitespace-pre-line bg-ps-black/50 rounded-2xl p-4 border border-white/5"></p>
+                        </div>
+
+                        <!-- File & Author Info -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-ps-black/50 rounded-xl p-3 border border-white/5">
+                                <div class="text-[11px] text-slate-400">Auteur</div>
+                                <div id="detailAuthor" class="text-xs font-semibold text-white truncate mt-0.5">—</div>
+                            </div>
+                            <div class="bg-ps-black/50 rounded-xl p-3 border border-white/5">
+                                <div class="text-[11px] text-slate-400">Ajouté le</div>
+                                <div id="detailDate" class="text-xs font-semibold text-white mt-0.5">—</div>
+                            </div>
+                            <div class="bg-ps-black/50 rounded-xl p-3 border border-white/5">
+                                <div class="text-[11px] text-slate-400">Fichier</div>
+                                <div id="detailFileName" class="text-xs font-semibold text-white truncate mt-0.5">—</div>
+                            </div>
+                            <div class="bg-ps-black/50 rounded-xl p-3 border border-white/5">
+                                <div class="text-[11px] text-slate-400">Taille / DL</div>
+                                <div class="text-xs font-semibold text-ps-glow mt-0.5"><span id="detailFileSize">0 Mo</span> • <span id="detailDownloads">0</span> DL</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Installation Guide -->
+                <div class="rounded-2xl p-4 bg-ps-blue/10 border border-ps-electric/25 mt-5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-ps-glow mb-2 flex items-center gap-1.5">
+                        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                        Installation &amp; résignation (PS5 Jailbreakée)
+                    </h4>
+                    <p class="text-[11px] text-amber-300/95 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 mb-3">
+                        ⚠️ <strong>Important :</strong> Les sauvegardes sont liées à l'<strong>Account ID</strong> (identifiant hexadécimal) du créateur. Sur PS5 jailbreakée, il faut impérativement <strong>résigner</strong> la sauvegarde avec votre propre Account ID avant de l'utiliser.
+                    </p>
+                    <ol class="text-xs text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
+                        <li>Vérifiez que la région et le code <span class="font-mono text-white" id="detailCodeHint">PPSA</span> (ainsi que la version) correspondent à votre jeu PS5.</li>
+                        <li>Récupérez votre <strong>Account ID</strong> (activé hors ligne via <em>Apollo Save Tool</em> ou un outil PS5 dédié) et lancez un serveur <strong>FTP</strong> sur la console.</li>
+                        <li>Créez une sauvegarde vierge du jeu sur votre compte, puis exportez-la via FTP depuis <span class="font-mono text-slate-200">/user/home/&lt;USERID&gt;/savedata_prospero/</span> (jeux PS5) ou <span class="font-mono text-slate-200">/savedata/</span> (jeux PS4).</li>
+                        <li><strong>Résignez</strong> l'archive téléchargée avec votre Account ID (via <em>Apollo Save Tool</em> sur PS4 jailbreakée, un bot type <em>HTOS</em>, ou un utilitaire comme <em>GarlicSaveMgr</em> / <em>PS5 Save Transfer Wizard</em>).</li>
+                        <li>Transférez les fichiers résignés par FTP dans le dossier correspondant sur la PS5 en écrasant la sauvegarde vierge, puis relancez le jeu.</li>
+                    </ol>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-5 border-t border-white/10">
+                    <button id="detailReportBtn" onclick="reportSave()" class="text-xs font-medium text-slate-400 hover:text-rose-400 flex items-center gap-1.5 transition cursor-pointer">
+                        <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                        Signaler cette sauvegarde
+                    </button>
+                    <button id="detailDownloadBtn" class="ps-btn-primary text-white text-sm font-semibold px-6 py-2.5 rounded-xl flex items-center gap-2 cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Télécharger la sauvegarde</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- APPLICATION SCRIPT -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, onSnapshot, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global State
+        let db = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ps5-savedb-app';
+        const LOCAL_STORAGE_KEY = 'ps5_savedb_local_saves_v1';
+
+        let allSaves = [];
+        let selectedFile = null;
+        let selectedFileContent = null;
+        let selectedCoverDataUrl = null;
+        let activeDetailId = null;
+
+        // Cache des vraies jaquettes récupérées via Wikipedia REST API / Wikimedia
+        const resolvedCoverCache = new Map();
+
+        // Requêtes Wikipedia précises pour les 4 jeux de démo
+        const WIKI_FALLBACK_TITLES = {
+            'elden ring': ['Elden Ring'],
+            "marvel's spider-man 2": ['Spider-Man 2 (2023 video game)', "Marvel's Spider-Man 2"],
+            'god of war ragnarök': ['God of War Ragnarök'],
+            'gran turismo 7': ['Gran Turismo 7']
+        };
+
+        // Récupère une vraie image de pochette via l'API REST publique gratuite de Wikipedia (fr puis en)
+        async function fetchWikipediaSummaryCover(title, lang = 'en') {
+            try {
+                const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const data = await res.json();
+                const src = (data.originalimage && data.originalimage.source) || (data.thumbnail && data.thumbnail.source) || null;
+                if (!src) return null;
+                return {
+                    src,
+                    label: data.title || title,
+                    source: lang === 'fr' ? 'Wikipedia FR' : 'Wikipedia EN'
+                };
+            } catch {
+                return null;
+            }
+        }
+
+        // Recherche jusqu'à 4 pochettes réelles gratuitement via MediaWiki / Wikipedia API (fr + en)
+        async function searchWebCovers(gameTitle) {
+            const cleanTitle = String(gameTitle || '').trim();
+            if (!cleanTitle) return [];
+
+            const results = [];
+            const seenUrls = new Set();
+
+            const pushUnique = (item) => {
+                if (item && item.src && !seenUrls.has(item.src) && results.length < 4) {
+                    seenUrls.add(item.src);
+                    results.push(item);
+                }
+            };
+
+            const langs = ['en', 'fr'];
+            for (const lang of langs) {
+                if (results.length >= 4) break;
+                try {
+                    const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanTitle + ' video game')}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=500&format=json&origin=*`;
+                    const res = await fetch(searchUrl);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    const pages = Object.values((data.query && data.query.pages) || {})
+                        .sort((a, b) => (a.index || 99) - (b.index || 99));
+
+                    for (const page of pages) {
+                        if (page.thumbnail && page.thumbnail.source) {
+                            pushUnique({
+                                src: page.thumbnail.source,
+                                label: page.title || cleanTitle,
+                                source: lang === 'fr' ? 'Wikipedia FR' : 'Wikipedia EN'
+                            });
+                        }
+                    }
+                } catch {
+                    // Continue silently to next source
+                }
+            }
+
+            // Fallback exact summary if search returned fewer than 4
+            if (results.length < 2) {
+                const exactEn = await fetchWikipediaSummaryCover(cleanTitle, 'en');
+                pushUnique(exactEn);
+                const exactFr = await fetchWikipediaSummaryCover(cleanTitle, 'fr');
+                pushUnique(exactFr);
+            }
+
+            return results;
+        }
+
+        // Résolution en chaîne (Cache -> URL directe -> Wikipedia REST API -> SVG stylisé)
+        window.handleCoverImageError = async function(imgEl, gameName, gameCode) {
+            if (!imgEl || imgEl.dataset.fallbackStep === 'svg') return;
+
+            const step = Number(imgEl.dataset.fallbackStep || '0');
+            const fallbackSvg = generateStylizedCover(gameName, gameCode || 'PPSA-00000', '#002c66', '#05070a', '#00a2ff', 'PS5 SAVEDATA');
+
+            if (step === 0) {
+                imgEl.dataset.fallbackStep = '1';
+                const key = (gameName || '').trim().toLowerCase();
+                if (resolvedCoverCache.has(key)) {
+                    imgEl.src = resolvedCoverCache.get(key);
+                    return;
+                }
+
+                const candidates = WIKI_FALLBACK_TITLES[key] || [gameName];
+                for (const title of candidates) {
+                    const en = await fetchWikipediaSummaryCover(title, 'en');
+                    if (en && en.src) {
+                        resolvedCoverCache.set(key, en.src);
+                        imgEl.src = en.src;
+                        return;
+                    }
+                    const fr = await fetchWikipediaSummaryCover(title, 'fr');
+                    if (fr && fr.src) {
+                        resolvedCoverCache.set(key, fr.src);
+                        imgEl.src = fr.src;
+                        return;
+                    }
+                }
+            }
+
+            // Dernier recours : SVG stylisé
+            imgEl.dataset.fallbackStep = 'svg';
+            imgEl.onerror = null;
+            imgEl.src = fallbackSvg;
+        };
+
+        // Pré-chargement automatique des vraies pochettes Wikipedia pour les 4 jeux de démo
+        async function hydrateDemoCovers() {
+            let changed = false;
+            await Promise.all(allSaves.map(async (save) => {
+                if (!String(save.id || '').startsWith('demo-')) return;
+                const key = (save.gameName || '').trim().toLowerCase();
+                const candidates = WIKI_FALLBACK_TITLES[key] || [save.gameName];
+                for (const title of candidates) {
+                    const found = (await fetchWikipediaSummaryCover(title, 'en')) || (await fetchWikipediaSummaryCover(title, 'fr'));
+                    if (found && found.src && save.coverUrl !== found.src) {
+                        save.coverUrl = found.src;
+                        resolvedCoverCache.set(key, found.src);
+                        changed = true;
+                        break;
+                    }
+                }
+            }));
+            if (changed) {
+                renderSaves();
+                if (activeDetailId) {
+                    const activeSave = allSaves.find(s => s.id === activeDetailId);
+                    if (activeSave) {
+                        const detailContainer = document.getElementById('detailCoverContainer');
+                        const img = detailContainer && detailContainer.querySelector('img');
+                        if (img) img.src = getCoverUrl(activeSave);
+                    }
+                }
+            }
+        }
+
+        // Generate stylized SVG cover art data URI (dernier recours hors-ligne)
+        function generateStylizedCover(title, code, c1, c2, accent, subtitle = '') {
+            const safeTitle = String(title || 'Jeu PS5').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const words = safeTitle.split(' ');
+            let lines = [];
+            let cur = '';
+            words.forEach(w => {
+                if ((cur + ' ' + w).trim().length > 14) {
+                    if (cur) lines.push(cur);
+                    cur = w;
+                } else {
+                    cur = (cur + ' ' + w).trim();
+                }
+            });
+            if (cur) lines.push(cur);
+            lines = lines.slice(0, 3);
+
+            const titleSvg = lines.map((line, i) =>
+                `<text x="150" y="${255 + i * 32}" font-family="Inter, sans-serif" font-size="25" font-weight="900" fill="#ffffff" text-anchor="middle">${line}</text>`
+            ).join('');
+
+            const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+                <defs>
+                    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="${c1}"/>
+                        <stop offset="100%" stop-color="${c2}"/>
+                    </linearGradient>
+                    <radialGradient id="glow" cx="50%" cy="38%" r="55%">
+                        <stop offset="0%" stop-color="${accent}" stop-opacity="0.5"/>
+                        <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+                    </radialGradient>
+                </defs>
+                <rect width="300" height="400" fill="url(#bg)"/>
+                <rect width="300" height="400" fill="url(#glow)"/>
+                <circle cx="150" cy="145" r="70" fill="none" stroke="${accent}" stroke-opacity="0.38" stroke-width="2"/>
+                <circle cx="150" cy="145" r="50" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-opacity="0.6" stroke-width="1.5"/>
+                <path d="M126 145 L150 112 L174 145 L150 178 Z" fill="${accent}" fill-opacity="0.9"/>
+                <text x="150" y="218" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="${accent}" text-anchor="middle" letter-spacing="3">${subtitle}</text>
+                ${titleSvg}
+                <rect x="75" y="346" width="150" height="28" rx="8" fill="#000000" fill-opacity="0.48" stroke="#ffffff" stroke-opacity="0.22"/>
+                <text x="150" y="364" font-family="monospace" font-size="12" font-weight="700" fill="#e2e8f0" text-anchor="middle">${code}</text>
+            </svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+
+        function getCoverUrl(save) {
+            if (save.coverUrl) return save.coverUrl;
+            const name = (save.gameName || '').toLowerCase();
+            if (name.includes('elden ring')) {
+                return generateStylizedCover(save.gameName, save.gameCode, '#1b1408', '#090705', '#e5b84b', 'SHADOW EDITION');
+            }
+            if (name.includes('spider-man')) {
+                return generateStylizedCover(save.gameName, save.gameCode, '#5e0b15', '#0b1021', '#ef4444', 'PLAYSTATION STUDIOS');
+            }
+            if (name.includes('god of war')) {
+                return generateStylizedCover(save.gameName, save.gameCode, '#0d2238', '#060c14', '#38bdf8', 'RAGNARÖK');
+            }
+            if (name.includes('gran turismo')) {
+                return generateStylizedCover(save.gameName, save.gameCode, '#0e172a', '#020617', '#60a5fa', 'THE REAL DRIVING');
+            }
+            return generateStylizedCover(save.gameName, save.gameCode || 'PPSA-00000', '#002c66', '#05070a', '#00a2ff', 'PS5 SAVEDATA');
+        }
+
+        // 4 Pre-loaded Demo Saves (vraies URLs publiques + fallback automatique Wikipedia REST API -> SVG)
+        const DEMO_SAVES = [
+            {
+                id: 'demo-elden-ring',
+                gameName: "Elden Ring",
+                gameCode: "PPSA-04609",
+                gameVersion: "v1.012",
+                region: "EUR",
+                coverUrl: "https://upload.wikimedia.org/wikipedia/en/b/b9/Elden_Ring_Box_art.jpg",
+                description: "Sauvegarde NG+ prêt pour Shadow of the Erdtree. Niveau 150 (Build Saignement / Dextérité), toutes les larmes de larme et graines dorées trouvées, 100% des talismans légendaires débloqués. Malenia et Mohg vaincus.",
+                author: "Tarnished_FR",
+                fileName: "ER_NGPlus_Lv150_EUR.zip",
+                fileSize: "14.2 Mo",
+                downloads: 342,
+                createdAt: Date.now() - 1000 * 60 * 60 * 24 * 2
+            },
+            {
+                id: 'demo-spider-man-2',
+                gameName: "Marvel's Spider-Man 2",
+                gameCode: "PPSA-08338",
+                gameVersion: "v1.002",
+                region: "EUR",
+                coverUrl: "https://upload.wikimedia.org/wikipedia/en/0/0f/SpiderMan2PS5BoxArt.jpeg",
+                description: "Histoire principale terminée à 100% avec tous les quartiers libérés, tous les costumes débloqués (y compris les variantes symbiotes) et tous les gadgets améliorés au maximum. Idéal pour lancer le New Game+.",
+                author: "SpideyNYC",
+                fileName: "MSM2_100Percent_Platine.zip",
+                fileSize: "28.6 Mo",
+                downloads: 518,
+                createdAt: Date.now() - 1000 * 60 * 60 * 24 * 5
+            },
+            {
+                id: 'demo-god-of-war',
+                gameName: "God of War Ragnarök",
+                gameCode: "PPSA-08331",
+                gameVersion: "v5.05",
+                region: "USA",
+                coverUrl: "https://upload.wikimedia.org/wikipedia/en/e/ee/God_of_War_Ragnar%C3%B6k_cover.jpg",
+                description: "Difficulté 'Donnez-moi God of War'. Armures de Zeus et d'Arès débloquées, toutes les Valkyries et Berserkers vaincus (Gná & Roi Hrólf inclus). Trophée Platine obtenu, prêt pour Valhalla.",
+                author: "Kratos_Sparta",
+                fileName: "GoWR_GMGOW_MaxGear_USA.zip",
+                fileSize: "22.1 Mo",
+                downloads: 289,
+                createdAt: Date.now() - 1000 * 60 * 60 * 24 * 9
+            },
+            {
+                id: 'demo-gran-turismo-7',
+                gameName: "Gran Turismo 7",
+                gameCode: "PPSA-01316",
+                gameVersion: "v1.49",
+                region: "JPN",
+                coverUrl: "https://upload.wikimedia.org/wikipedia/en/1/14/Gran_Turismo_7_cover_art.jpg",
+                description: "Progression avancée avec 180+ voitures dans le garage dont plusieurs légendaires. Tous les permis Nationaux et Internationaux obtenus en Or. 42 millions de crédits disponibles pour vos achats.",
+                author: "ApexDrift_JP",
+                fileName: "GT7_AllGold_Garage_JPN.7z",
+                fileSize: "19.8 Mo",
+                downloads: 174,
+                createdAt: Date.now() - 1000 * 60 * 60 * 24 * 12
+            }
+        ];
+
+        // Helpers
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            })[m]);
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 Ko';
+            const k = 1024;
+            const sizes = ['o', 'Ko', 'Mo', 'Go'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatDate(ts) {
+            try {
+                return new Date(ts || Date.now()).toLocaleDateString('fr-FR', {
+                    day: '2-digit', month: 'short', year: 'numeric'
+                });
+            } catch {
+                return '—';
+            }
+        }
+
+        const regionColors = {
+            EUR: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+            USA: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+            JPN: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+            ASIA: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+        };
+
+        // Toast notifications
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200',
+                error: 'border-rose-500/40 bg-rose-950/90 text-rose-200',
+                info: 'border-ps-electric/40 bg-slate-900/95 text-slate-100'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto glass rounded-xl px-4 py-3 text-xs font-medium border shadow-xl animate-fade-up flex items-center gap-2.5 ${colors[type] || colors.info}`;
+            el.innerHTML = `<span class="flex-1">${escapeHtml(message)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(8px)';
+                el.style.transition = 'all 0.25s ease';
+                setTimeout(() => el.remove(), 260);
+            }, 3200);
+        }
+
+        // LocalStorage fallback
+        function loadLocalSaves() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {
+                console.warn('localStorage indisponible', e);
+            }
+            return [...DEMO_SAVES];
+        }
+
+        function saveLocalSaves() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allSaves));
+            } catch (e) {
+                console.warn('Impossible de sauvegarder en local', e);
+            }
+        }
+
+        // Firebase Initialization with graceful fallback
+        async function initDatabase() {
+            const statusText = document.getElementById('dbStatusText');
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    currentUser = auth.currentUser;
+
+                    if (currentUser) {
+                        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'ps5_saves');
+                        onSnapshot(colRef, async (snapshot) => {
+                            if (snapshot.empty) {
+                                allSaves = [...DEMO_SAVES];
+                            } else {
+                                allSaves = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                            }
+                            if (statusText) statusText.textContent = 'Connecté (Cloud)';
+                            updateStats();
+                            populateVersionFilter();
+                            renderSaves();
+                            hydrateDemoCovers();
+                        }, (err) => {
+                            console.warn('Erreur Firestore, passage en mode local:', err);
+                            db = null;
+                            allSaves = loadLocalSaves();
+                            if (statusText) statusText.textContent = 'Mode local';
+                            updateStats();
+                            populateVersionFilter();
+                            renderSaves();
+                            hydrateDemoCovers();
+                        });
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn('Fallback vers le stockage local:', err);
+            }
+
+            // Fallback to localStorage
+            db = null;
+            allSaves = loadLocalSaves();
+            if (statusText) statusText.textContent = 'Mode local';
+            updateStats();
+            populateVersionFilter();
+            renderSaves();
+            hydrateDemoCovers();
+        }
+
+        // Stats & Filters
+        function updateStats() {
+            document.getElementById('statTotalSaves').textContent = allSaves.length;
+            const totalDL = allSaves.reduce((sum, s) => sum + (Number(s.downloads) || 0), 0);
+            document.getElementById('statTotalDownloads').textContent = totalDL;
+            const uniqueGames = new Set(allSaves.map(s => (s.gameName || '').trim().toLowerCase())).size;
+            document.getElementById('statTotalGames').textContent = uniqueGames;
+        }
+
+        function populateVersionFilter() {
+            const select = document.getElementById('versionFilter');
+            const current = select.value;
+            const versions = [...new Set(allSaves.map(s => s.gameVersion).filter(Boolean))].sort();
+            select.innerHTML = `<option value="ALL">Toutes versions</option>` +
+                versions.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+            if (versions.includes(current)) select.value = current;
+        }
+
+        window.resetFilters = function() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('regionFilter').value = 'ALL';
+            document.getElementById('versionFilter').value = 'ALL';
+            document.getElementById('sortSelect').value = 'newest';
+            renderSaves();
+        };
+
+        // Render Grid
+        function renderSaves() {
+            const grid = document.getElementById('savesGrid');
+            const emptyState = document.getElementById('emptyState');
+
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const region = document.getElementById('regionFilter').value;
+            const version = document.getElementById('versionFilter').value;
+            const sortBy = document.getElementById('sortSelect').value;
+
+            let filtered = allSaves.filter(save => {
+                const matchesQuery = !query ||
+                    (save.gameName || '').toLowerCase().includes(query) ||
+                    (save.gameCode || '').toLowerCase().includes(query) ||
+                    (save.description || '').toLowerCase().includes(query) ||
+                    (save.author || '').toLowerCase().includes(query);
+                const matchesRegion = region === 'ALL' || save.region === region;
+                const matchesVersion = version === 'ALL' || save.gameVersion === version;
+                return matchesQuery && matchesRegion && matchesVersion;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortBy === 'downloads') return (Number(b.downloads) || 0) - (Number(a.downloads) || 0);
+                if (sortBy === 'name') return (a.gameName || '').localeCompare(b.gameName || '');
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                if (window.lucide) lucide.createIcons({ nodes: [emptyState] });
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(save => {
+                const regClass = regionColors[save.region] || 'bg-white/10 text-slate-300 border-white/15';
+                const coverSrc = getCoverUrl(save);
+                const fallbackSrc = generateStylizedCover(save.gameName, save.gameCode || 'PPSA-00000', '#002c66', '#05070a', '#00a2ff', 'PS5 SAVEDATA');
+                return `
+                <article onclick="openDetailsModal('${escapeHtml(save.id)}')" class="glass ps-card-hover rounded-3xl overflow-hidden flex flex-col cursor-pointer border border-white/10 relative group">
+                    <!-- Top Row: Cover (3:4) + Main Info -->
+                    <div class="flex gap-4 p-4 pb-3">
+                        <div class="w-24 sm:w-28 ps5-box shrink-0">
+                            <div class="ps5-box-banner h-4 text-[8px]">PS5</div>
+                            <img
+                                src="${escapeHtml(coverSrc)}"
+                                alt="Jaquette ${escapeHtml(save.gameName)}"
+                                loading="lazy"
+                                referrerpolicy="no-referrer"
+                                data-game-name="${escapeHtml(save.gameName)}"
+                                data-game-code="${escapeHtml(save.gameCode || 'PPSA-00000')}"
+                                onerror="handleCoverImageError(this, this.dataset.gameName, this.dataset.gameCode)"
+                                class="w-full h-full object-cover flex-1 group-hover:scale-105 transition-transform duration-300"
+                            >
+                        </div>
+
+                        <div class="flex-1 min-w-0 flex flex-col">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                                <button type="button" onclick="event.stopPropagation(); copyGameCode('${escapeHtml(save.gameCode)}')" class="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-ps-electric/20 text-ps-glow border border-ps-electric/35 hover:bg-ps-electric/35 transition cursor-pointer" title="Copier le code du jeu">
+                                    <span>${escapeHtml(save.gameCode)}</span>
+                                    <i data-lucide="copy" class="w-2.5 h-2.5 opacity-80"></i>
+                                </button>
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10 text-slate-200">${escapeHtml(save.gameVersion)}</span>
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded border ${regClass}">${escapeHtml(save.region || 'EUR')}</span>
+                            </div>
+
+                            <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-ps-glow transition-colors line-clamp-2 leading-snug mb-1.5">
+                                ${escapeHtml(save.gameName)}
+                            </h3>
+
+                            <p class="text-xs text-slate-300 leading-relaxed line-clamp-3 mt-auto">
+                                ${escapeHtml(save.description)}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Footer Metadata & Download -->
+                    <div class="px-4 pb-4 pt-2 mt-auto">
+                        <div class="flex items-center justify-between text-[11px] text-slate-400 border-t border-white/10 pt-2.5 mb-3">
+                            <div class="flex items-center gap-1.5 truncate max-w-[55%]">
+                                <i data-lucide="user" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                                <span class="truncate">${escapeHtml(save.author || 'Anonyme')}</span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <i data-lucide="calendar" class="w-3 h-3 text-slate-500"></i>
+                                <span>${formatDate(save.createdAt)}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
+                                <i data-lucide="file-archive" class="w-3.5 h-3.5 text-ps-electric shrink-0"></i>
+                                <span class="truncate">${escapeHtml(save.fileName || 'save.zip')}</span>
+                                <span class="text-slate-500 shrink-0">(${escapeHtml(save.fileSize || 'N/A')})</span>
+                            </div>
+                            <button type="button" onclick="event.stopPropagation(); downloadSave('${escapeHtml(save.id)}')" class="shrink-0 ps-btn-primary text-xs font-bold px-4 py-2 flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>${Number(save.downloads) || 0}</span>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            renderRibbon();
+            if (window.lucide) lucide.createIcons({ nodes: [grid] });
+        }
+
+        // Render PS5 Horizontal Quick-Launch Ribbon
+        function renderRibbon() {
+            const ribbon = document.getElementById('ps5Ribbon');
+            if (!ribbon) return;
+            const currentQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+            const uniqueByGame = [];
+            const seen = new Set();
+            for (const save of allSaves) {
+                const key = (save.gameName || '').trim().toLowerCase();
+                if (!key || seen.has(key)) continue;
+                seen.add(key);
+                uniqueByGame.push(save);
+            }
+
+            const allTileActive = !currentQuery ? 'active' : '';
+            ribbon.innerHTML = `
+                <button type="button" onclick="resetFilters()" class="ps5-ribbon-tile ${allTileActive} flex flex-col items-center justify-center text-white/90" title="Tous les jeux">
+                    <i data-lucide="layout-grid" class="w-6 h-6"></i>
+                    <span class="text-[9px] font-bold uppercase tracking-wider mt-1">Tous</span>
+                </button>
+            ` + uniqueByGame.map(save => {
+                const isActive = currentQuery && currentQuery === (save.gameName || '').trim().toLowerCase() ? 'active' : '';
+                const coverSrc = getCoverUrl(save);
+                return `
+                    <button type="button" data-game-name="${escapeHtml(save.gameName)}" onclick="filterByGame(this.dataset.gameName)" class="ps5-ribbon-tile ${isActive}" title="${escapeHtml(save.gameName)}">
+                        <img
+                            src="${escapeHtml(coverSrc)}"
+                            alt="${escapeHtml(save.gameName)}"
+                            referrerpolicy="no-referrer"
+                            data-game-name="${escapeHtml(save.gameName)}"
+                            data-game-code="${escapeHtml(save.gameCode || 'PPSA-00000')}"
+                            onerror="handleCoverImageError(this, this.dataset.gameName, this.dataset.gameCode)"
+                            class="w-full h-full object-cover"
+                        >
+                    </button>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons({ nodes: [ribbon] });
+        }
+
+        window.filterByGame = function(gameName) {
+            const input = document.getElementById('searchInput');
+            input.value = input.value.trim().toLowerCase() === gameName.toLowerCase() ? '' : gameName;
+            renderSaves();
+        };
+
+        // Live PS5 Top-Right Clock
+        function updatePS5Clock() {
+            const el = document.getElementById('ps5Clock');
+            if (!el) return;
+            const now = new Date();
+            el.textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Copy Game Code (safe inside iframes)
+        window.copyGameCode = function(code) {
+            if (!code) return;
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Code ${code} copié dans le presse-papiers !`, 'success');
+            } catch {
+                showToast(`Code : ${code}`, 'info');
+            }
+            document.body.removeChild(ta);
+        };
+
+        // Download Save & Increment Counter
+        window.downloadSave = async function(id) {
+            const save = allSaves.find(s => s.id === id);
+            if (!save) return;
+
+            save.downloads = (Number(save.downloads) || 0) + 1;
+            updateStats();
+            renderSaves();
+
+            if (activeDetailId === id) {
+                document.getElementById('detailDownloads').textContent = save.downloads;
+            }
+
+            if (db && currentUser && !String(id).startsWith('demo-') && !String(id).startsWith('local-')) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'ps5_saves', id);
+                    await updateDoc(docRef, { downloads: increment(1) });
+                } catch (e) {
+                    console.warn('Incrément Firestore échoué', e);
+                }
+            } else {
+                saveLocalSaves();
+            }
+
+            if (save.fileDataBase64) {
+                const a = document.createElement('a');
+                a.href = save.fileDataBase64;
+                a.download = save.fileName || `${save.gameCode}_save.zip`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } else {
+                const blob = new Blob([
+                    `PS5 SaveDB - Fiche de sauvegarde\n` +
+                    `Jeu : ${save.gameName}\n` +
+                    `Code : ${save.gameCode}\n` +
+                    `Version : ${save.gameVersion}\n` +
+                    `Région : ${save.region}\n` +
+                    `Auteur : ${save.author}\n\n` +
+                    `Description :\n${save.description}\n`
+                ], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${save.gameCode}_info.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            showToast(`Téléchargement de "${save.gameName}" lancé !`, 'success');
+        };
+
+        // Modals
+        window.openUploadModal = function() {
+            const modal = document.getElementById('uploadModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide) lucide.createIcons({ nodes: [modal] });
+        };
+
+        window.closeUploadModal = function() {
+            const modal = document.getElementById('uploadModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.openDetailsModal = function(id) {
+            const save = allSaves.find(s => s.id === id);
+            if (!save) return;
+            activeDetailId = id;
+
+            document.getElementById('detailCode').textContent = save.gameCode;
+            document.getElementById('detailCodeBtn').dataset.code = save.gameCode;
+            document.getElementById('detailCodeHint').textContent = save.gameCode;
+            document.getElementById('detailVersion').textContent = save.gameVersion;
+            document.getElementById('detailRegion').textContent = save.region || 'EUR';
+            document.getElementById('detailTitle').textContent = save.gameName;
+            document.getElementById('detailDescription').textContent = save.description;
+            document.getElementById('detailAuthor').textContent = save.author || 'Anonyme';
+            document.getElementById('detailDate').textContent = formatDate(save.createdAt);
+            document.getElementById('detailFileName').textContent = save.fileName || 'save.zip';
+            document.getElementById('detailFileSize').textContent = save.fileSize || 'N/A';
+            document.getElementById('detailDownloads').textContent = Number(save.downloads) || 0;
+
+            const coverSrc = getCoverUrl(save);
+            const fallbackSrc = generateStylizedCover(save.gameName, save.gameCode || 'PPSA-00000', '#002c66', '#05070a', '#00a2ff', 'PS5 SAVEDATA');
+            document.getElementById('detailCoverContainer').innerHTML = `
+                <img
+                    src="${escapeHtml(coverSrc)}"
+                    alt="Jaquette ${escapeHtml(save.gameName)}"
+                    referrerpolicy="no-referrer"
+                    data-game-name="${escapeHtml(save.gameName)}"
+                    data-game-code="${escapeHtml(save.gameCode || 'PPSA-00000')}"
+                    onerror="handleCoverImageError(this, this.dataset.gameName, this.dataset.gameCode)"
+                    class="w-full h-full object-cover"
+                >
+            `;
+
+            document.getElementById('detailDownloadBtn').onclick = () => downloadSave(id);
+
+            const modal = document.getElementById('detailsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide) lucide.createIcons({ nodes: [modal] });
+        };
+
+        window.closeDetailsModal = function() {
+            const modal = document.getElementById('detailsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeDetailId = null;
+        };
+
+        window.reportSave = function() {
+            showToast('Merci, cette sauvegarde a été signalée à la modération.', 'info');
+        };
+
+        // Cover URL & Local Image Upload Handling
+        const coverUrlInput = document.getElementById('formCoverUrl');
+        const coverFileInput = document.getElementById('formCoverFile');
+        const coverPreviewImg = document.getElementById('coverPreviewImg');
+        const coverPreviewPlaceholder = document.getElementById('coverPreviewPlaceholder');
+        const clearCoverBtn = document.getElementById('clearCoverBtn');
+        const coverFileNameLabel = document.getElementById('coverFileNameLabel');
+        const coverSearchResultsEl = document.getElementById('coverSearchResults');
+        const coverSearchStatusEl = document.getElementById('coverSearchStatus');
+        const autoSearchCoverBtn = document.getElementById('autoSearchCoverBtn');
+
+        // Recherche web automatique de jaquettes + affichage de jusqu'à 4 résultats cliquables
+        window.searchCoverAutomatically = async function(silent = false) {
+            const gameName = document.getElementById('formGameName').value.trim();
+            if (!gameName) {
+                if (!silent) showToast('Saisissez d’abord le nom du jeu pour rechercher sa jaquette.', 'info');
+                return;
+            }
+
+            coverSearchStatusEl.textContent = 'Recherche...';
+            if (autoSearchCoverBtn) autoSearchCoverBtn.disabled = true;
+
+            try {
+                const results = await searchWebCovers(gameName);
+                if (!results.length) {
+                    coverSearchResultsEl.classList.add('hidden');
+                    coverSearchResultsEl.innerHTML = '';
+                    coverSearchStatusEl.textContent = 'Aucune jaquette trouvée.';
+                    if (!silent) showToast('Aucune image trouvée, vous pouvez coller une URL ou importer un fichier.', 'info');
+                    return;
+                }
+
+                // Pré-sélectionner automatiquement la première vraie jaquette
+                const first = results[0];
+                selectedCoverDataUrl = null;
+                coverFileInput.value = '';
+                coverUrlInput.value = first.src;
+                updateCoverPreview(first.src, first.source);
+
+                // Afficher jusqu'à 4 choix cliquables
+                coverSearchResultsEl.innerHTML = results.map((item, idx) => `
+                    <button
+                        type="button"
+                        data-cover-src="${escapeHtml(item.src)}"
+                        data-cover-source="${escapeHtml(item.source)}"
+                        onclick="selectSearchedCover(this)"
+                        class="relative rounded-lg overflow-hidden border-2 ${idx === 0 ? 'border-ps-glow shadow-lg shadow-ps-electric/30' : 'border-white/15 hover:border-ps-electric'} transition aspect-[3/4] bg-ps-black cursor-pointer group"
+                        title="${escapeHtml(item.label)} (${escapeHtml(item.source)})"
+                    >
+                        <img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.label)}" referrerpolicy="no-referrer" class="w-full h-full object-cover">
+                        <span class="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] text-slate-200 px-1 py-0.5 truncate">${escapeHtml(item.source)}</span>
+                    </button>
+                `).join('');
+                coverSearchResultsEl.classList.remove('hidden');
+                coverSearchStatusEl.textContent = `${results.length} jaquette(s) trouvée(s)`;
+                if (!silent) showToast(`${results.length} jaquette(s) récupérée(s) depuis le web !`, 'success');
+            } catch {
+                coverSearchStatusEl.textContent = 'Erreur réseau.';
+            } finally {
+                if (autoSearchCoverBtn) autoSearchCoverBtn.disabled = false;
+            }
+        };
+
+        window.selectSearchedCover = function(btn) {
+            const src = btn.dataset.coverSrc;
+            const source = btn.dataset.coverSource || 'Web';
+            if (!src) return;
+            selectedCoverDataUrl = null;
+            coverFileInput.value = '';
+            coverUrlInput.value = src;
+            updateCoverPreview(src, source);
+
+            // Highlight selected thumbnail
+            coverSearchResultsEl.querySelectorAll('button').forEach(b => {
+                b.classList.remove('border-ps-glow', 'shadow-lg', 'shadow-ps-electric/30');
+                b.classList.add('border-white/15');
+            });
+            btn.classList.remove('border-white/15');
+            btn.classList.add('border-ps-glow', 'shadow-lg', 'shadow-ps-electric/30');
+        };
+
+        // Déclenchement automatique (debounce 800ms) quand l'utilisateur tape le nom du jeu
+        let autoCoverDebounce = null;
+        document.getElementById('formGameName').addEventListener('input', () => {
+            clearTimeout(autoCoverDebounce);
+            const val = document.getElementById('formGameName').value.trim();
+            if (val.length >= 3 && !selectedCoverDataUrl) {
+                autoCoverDebounce = setTimeout(() => {
+                    window.searchCoverAutomatically(true);
+                }, 800);
+            }
+        });
+
+        coverFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 360;
+                    const scale = Math.min(1, maxW / img.width);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    selectedCoverDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    coverUrlInput.value = '';
+                    updateCoverPreview(selectedCoverDataUrl, file.name);
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function updateCoverPreview(src, label = '') {
+            if (src) {
+                coverPreviewImg.src = src;
+                coverPreviewImg.classList.remove('hidden');
+                coverPreviewPlaceholder.classList.add('hidden');
+                clearCoverBtn.classList.remove('hidden');
+                coverFileNameLabel.textContent = label || '';
+            } else {
+                coverPreviewImg.src = '';
+                coverPreviewImg.classList.add('hidden');
+                coverPreviewPlaceholder.classList.remove('hidden');
+                clearCoverBtn.classList.add('hidden');
+                coverFileNameLabel.textContent = '';
+            }
+        }
+
+        coverUrlInput.addEventListener('input', () => {
+            const val = coverUrlInput.value.trim();
+            if (val) {
+                selectedCoverDataUrl = null;
+                coverFileInput.value = '';
+                updateCoverPreview(val, 'URL');
+            } else if (!selectedCoverDataUrl) {
+                updateCoverPreview(null);
+            }
+        });
+
+        window.clearCoverSelection = function() {
+            selectedCoverDataUrl = null;
+            coverUrlInput.value = '';
+            coverFileInput.value = '';
+            if (coverSearchResultsEl) {
+                coverSearchResultsEl.classList.add('hidden');
+                coverSearchResultsEl.innerHTML = '';
+            }
+            if (coverSearchStatusEl) coverSearchStatusEl.textContent = '';
+            updateCoverPreview(null);
+        };
+
+        // Save File Drag & Drop
+        const saveFileInput = document.getElementById('formSaveFile');
+        saveFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            selectedFile = file;
+            document.getElementById('selectedFileName').textContent = file.name;
+            document.getElementById('selectedFileSize').textContent = formatBytes(file.size);
+            document.getElementById('dropzoneDefault').classList.add('hidden');
+            document.getElementById('dropzoneSelected').classList.remove('hidden');
+            document.getElementById('dropzoneSelected').classList.add('flex');
+
+            if (file.size < 400 * 1024) {
+                const reader = new FileReader();
+                reader.onload = (ev) => { selectedFileContent = ev.target.result; };
+                reader.readAsDataURL(file);
+            } else {
+                selectedFileContent = null;
+            }
+        });
+
+        // Form Submission
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const newSave = {
+                gameName: document.getElementById('formGameName').value.trim(),
+                gameCode: document.getElementById('formGameCode').value.trim().toUpperCase(),
+                gameVersion: document.getElementById('formGameVersion').value.trim(),
+                region: document.getElementById('formRegion').value,
+                author: document.getElementById('formAuthor').value.trim() || 'Anonyme',
+                description: document.getElementById('formDescription').value.trim(),
+                fileName: selectedFile ? selectedFile.name : `${document.getElementById('formGameCode').value.trim().toUpperCase()}_save.zip`,
+                fileSize: selectedFile ? formatBytes(selectedFile.size) : '12.4 Mo',
+                downloads: 0,
+                createdAt: Date.now()
+            };
+
+            const manualCoverUrl = coverUrlInput.value.trim();
+            if (selectedCoverDataUrl) {
+                newSave.coverUrl = selectedCoverDataUrl;
+            } else if (manualCoverUrl) {
+                newSave.coverUrl = manualCoverUrl;
+            }
+
+            if (selectedFileContent) {
+                newSave.fileDataBase64 = selectedFileContent;
+            }
+
+            try {
+                if (db && currentUser) {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'ps5_saves');
+                    await addDoc(colRef, newSave);
+                } else {
+                    allSaves.unshift({ id: 'local-' + Date.now(), ...newSave });
+                    saveLocalSaves();
+                    updateStats();
+                    populateVersionFilter();
+                    renderSaves();
+                }
+
+                showToast(`Sauvegarde "${newSave.gameName}" publiée avec succès !`, 'success');
+                document.getElementById('uploadForm').reset();
+                selectedFile = null;
+                selectedFileContent = null;
+                clearCoverSelection();
+                document.getElementById('dropzoneDefault').classList.remove('hidden');
+                document.getElementById('dropzoneSelected').classList.add('hidden');
+                document.getElementById('dropzoneSelected').classList.remove('flex');
+                closeUploadModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Erreur lors de la publication.', 'error');
+            }
+        });
+
+        // Search & Filter Listeners
+        document.getElementById('searchInput').addEventListener('input', renderSaves);
+        document.getElementById('regionFilter').addEventListener('change', renderSaves);
+        document.getElementById('versionFilter').addEventListener('change', renderSaves);
+        document.getElementById('sortSelect').addEventListener('change', renderSaves);
+
+        // Close modals on backdrop click
+        document.getElementById('uploadModal').addEventListener('click', (e) => {
+            if (e.target.id === 'uploadModal') closeUploadModal();
+        });
+        document.getElementById('detailsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'detailsModal') closeDetailsModal();
+        });
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            updatePS5Clock();
+            setInterval(updatePS5Clock, 15000);
+            initDatabase();
+        });
+    </script>
+</body>
+</html>
